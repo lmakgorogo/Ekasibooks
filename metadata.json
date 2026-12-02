@@ -1,0 +1,6 @@
+{
+  "name": "KasiBooks — SMME Financial Health & Bookkeeping PWA",
+  "description": "Institutional-grade, multilingual, voice- and camera-first bookkeeping and SARS/funding readiness Progressive Web App for South African SMMEs.",
+  "requestFramePermissions": ["microphone", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

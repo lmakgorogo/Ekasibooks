@@ -1,0 +1,237 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Master Gate: Verifies that parent tenant exists and belongs to the authenticated owner
+    function isParentTenantOwner(tenantId) {
+      return exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+        get(/databases/$(database)/documents/tenants/$(tenantId)).data.ownerUid == request.auth.uid;
+    }
+
+    // Pillar 2: Tenant Validation Blueprint (Exact sync with firebase-blueprint.json)
+    function isValidTenant(data) {
+      return data.keys().hasAll([
+          'tenantId',
+          'businessName',
+          'ownerUid',
+          'tier',
+          'popiaConsentGranted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId',
+          'businessName',
+          'ownerUid',
+          'tier',
+          'popiaConsentGranted',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.tenantId is string && data.tenantId.size() >= 3 && data.tenantId.size() <= 128 && data.tenantId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 160 &&
+        data.ownerUid is string && data.ownerUid.size() >= 2 && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid == request.auth.uid &&
+        data.tier is string && data.tier.size() <= 16 && (data.tier == 'basic' || data.tier == 'pro') &&
+        data.popiaConsentGranted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Pillar 2: LedgerTransaction Validation Blueprint (Exact sync with firebase-blueprint.json)
+    function isValidLedgerTransaction(data) {
+      return data.keys().hasAll([
+          'tenantId',
+          'ownerUid',
+          'date',
+          'counterparty',
+          'direction',
+          'category',
+          'source',
+          'status',
+          'detectedLanguage',
+          'confidenceScore',
+          'totalInclVatCents',
+          'totalExclVatCents',
+          'vatAmountCents',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tenantId',
+          'ownerUid',
+          'date',
+          'counterparty',
+          'direction',
+          'category',
+          'source',
+          'status',
+          'detectedLanguage',
+          'confidenceScore',
+          'totalInclVatCents',
+          'totalExclVatCents',
+          'vatAmountCents',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.tenantId is string && data.tenantId.size() >= 3 && data.tenantId.size() <= 128 && data.tenantId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid is string && data.ownerUid.size() >= 2 && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerUid == request.auth.uid &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.counterparty is string && data.counterparty.size() >= 2 && data.counterparty.size() <= 160 &&
+        data.direction is string && data.direction.size() <= 16 && (data.direction == 'money_in' || data.direction == 'money_out') &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        data.source is string && data.source.size() <= 32 && (
+          data.source == 'voice_note' ||
+          data.source == 'till_slip' ||
+          data.source == 'whatsapp_webhook' ||
+          data.source == 'manual_entry'
+        ) &&
+        data.status is string && data.status.size() <= 24 && (
+          data.status == 'posted' ||
+          data.status == 'needs_review' ||
+          data.status == 'rejected'
+        ) &&
+        data.detectedLanguage is string && data.detectedLanguage.size() <= 10 && (
+          data.detectedLanguage == 'en-ZA' ||
+          data.detectedLanguage == 'zu-ZA' ||
+          data.detectedLanguage == 'xh-ZA' ||
+          data.detectedLanguage == 'st-ZA' ||
+          data.detectedLanguage == 'tn-ZA' ||
+          data.detectedLanguage == 'af-ZA'
+        ) &&
+        data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 1 &&
+        data.totalInclVatCents is int && data.totalInclVatCents >= 0 &&
+        data.totalExclVatCents is int && data.totalExclVatCents >= 0 &&
+        data.vatAmountCents is int && data.vatAmountCents >= 0 &&
+        data.totalExclVatCents + data.vatAmountCents == data.totalInclVatCents &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Root Tenant Document (/tenants/{tenantId})
+    match /tenants/{tenantId} {
+      allow get: if isSignedIn() && isValidId(tenantId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(tenantId) &&
+        isValidTenant(incoming()) &&
+        incoming().tenantId == tenantId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(tenantId) &&
+        isValidTenant(incoming()) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Tier Switch (Basic <-> Pro)
+          incoming().diff(existing()).affectedKeys().hasOnly(['tier', 'updatedAt']) ||
+          // Action 2: Business Profile / POPIA Consent Update
+          incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'popiaConsentGranted', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Subcollection 1: General Ledger & HITL Verification Queue (/tenants/{tenantId}/transactions/{transactionId})
+      match /transactions/{transactionId} {
+        allow get: if isSignedIn() &&
+          isValidId(tenantId) &&
+          isValidId(transactionId) &&
+          existing().ownerUid == request.auth.uid &&
+          existing().tenantId == tenantId &&
+          isParentTenantOwner(tenantId);
+
+        // Pillar 8: Cost-optimized query enforcer (no get()/exists() inside allow list)
+        allow list: if isSignedIn() &&
+          existing().ownerUid == request.auth.uid &&
+          existing().tenantId == tenantId;
+
+        allow create: if isSignedIn() &&
+          isValidId(tenantId) &&
+          isValidId(transactionId) &&
+          isValidLedgerTransaction(incoming()) &&
+          incoming().tenantId == tenantId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isParentTenantOwner(tenantId);
+
+        allow update: if isSignedIn() &&
+          isValidId(tenantId) &&
+          isValidId(transactionId) &&
+          isValidLedgerTransaction(incoming()) &&
+          existing().ownerUid == request.auth.uid &&
+          existing().tenantId == tenantId &&
+          // Terminal State Lock: rejected items cannot be resurrected
+          existing().status != 'rejected' &&
+          // Immortal fields
+          incoming().tenantId == existing().tenantId &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isParentTenantOwner(tenantId) &&
+          (
+            // Action 1: One-Tap HITL Approval or Rejection
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            // Action 2: Category & Counterparty Reclassification before/during review
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'counterparty', 'status', 'updatedAt'])
+          );
+
+        allow delete: if false;
+      }
+
+      // Subcollection 2: Verified Ledger Totals (/tenants/{tenantId}/ledger_totals/{periodId})
+      // Strictly Server-Only Writes
+      match /ledger_totals/{periodId} {
+        allow get: if isSignedIn() &&
+          isValidId(tenantId) &&
+          isValidId(periodId) &&
+          existing().tenantId == tenantId &&
+          isParentTenantOwner(tenantId);
+        allow list: if false;
+        allow create, update, delete: if false;
+      }
+
+      // Subcollection 3: Immutable POPIA Audit Trail (/tenants/{tenantId}/audit_logs/{auditId})
+      // Strictly Server-Only / Immutable (no client writes, updates, or deletes)
+      match /audit_logs/{auditId} {
+        allow get: if isSignedIn() &&
+          isValidId(tenantId) &&
+          isValidId(auditId) &&
+          existing().actorUid == request.auth.uid &&
+          existing().tenantId == tenantId &&
+          isParentTenantOwner(tenantId);
+        allow list: if isSignedIn() &&
+          existing().actorUid == request.auth.uid &&
+          existing().tenantId == tenantId;
+        allow create, update, delete: if false;
+      }
+    }
+  }
+}

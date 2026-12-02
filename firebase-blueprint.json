@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "Tenant": {
+      "title": "Tenant",
+      "description": "A South African SMME business tenant isolated under POPIA multi-tenant access controls.",
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "description": "Unique tenant identifier matching custom claim or owner membership.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Registered or trading name of the South African SMME.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the business owner.",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tier": {
+          "type": "string",
+          "description": "Subscription tier controlling Basic vs Pro feature gating.",
+          "enum": ["basic", "pro"]
+        },
+        "popiaConsentGranted": {
+          "type": "boolean",
+          "description": "Whether POPIA Section 11 data processing consent has been granted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of tenant creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last tenant update."
+        }
+      },
+      "required": [
+        "tenantId",
+        "businessName",
+        "ownerUid",
+        "tier",
+        "popiaConsentGranted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "A deterministically calculated Money-In or Money-Out bookkeeping transaction in ZAR cents.",
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "description": "Parent tenant ID enforcing strict tenant isolation.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner/creator within the tenant.",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO YYYY-MM-DD transaction date.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "counterparty": {
+          "type": "string",
+          "description": "Supplier, shop, or customer counterparty name.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "direction": {
+          "type": "string",
+          "description": "Money In or Money Out flow direction.",
+          "enum": ["money_in", "money_out"]
+        },
+        "category": {
+          "type": "string",
+          "description": "SARS bookkeeping classification category.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "source": {
+          "type": "string",
+          "description": "Ingestion channel.",
+          "enum": ["voice_note", "till_slip", "whatsapp_webhook", "manual_entry"]
+        },
+        "status": {
+          "type": "string",
+          "description": "HITL verification gate status.",
+          "enum": ["posted", "needs_review", "rejected"]
+        },
+        "detectedLanguage": {
+          "type": "string",
+          "description": "BCP-47 South African language tag.",
+          "enum": ["en-ZA", "zu-ZA", "xh-ZA", "st-ZA", "tn-ZA", "af-ZA"]
+        },
+        "confidenceScore": {
+          "type": "number",
+          "description": "Multimodal extraction confidence score between 0.0 and 1.0."
+        },
+        "totalInclVatCents": {
+          "type": "integer",
+          "description": "Deterministic total inclusive of 15% SA VAT in integer ZAR cents."
+        },
+        "totalExclVatCents": {
+          "type": "integer",
+          "description": "Deterministic total exclusive of VAT in integer ZAR cents."
+        },
+        "vatAmountCents": {
+          "type": "integer",
+          "description": "Deterministic 15% VAT portion in integer ZAR cents."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "tenantId",
+        "ownerUid",
+        "date",
+        "counterparty",
+        "direction",
+        "category",
+        "source",
+        "status",
+        "detectedLanguage",
+        "confidenceScore",
+        "totalInclVatCents",
+        "totalExclVatCents",
+        "vatAmountCents",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerSummaryTotal": {
+      "title": "LedgerSummaryTotal",
+      "description": "Server-only verified ledger totals and SARS VAT reconciliation snapshot.",
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128
+        },
+        "moneyInInclVatCents": {
+          "type": "integer"
+        },
+        "moneyOutInclVatCents": {
+          "type": "integer"
+        },
+        "netVatPayableCents": {
+          "type": "integer"
+        }
+      },
+      "required": ["tenantId", "moneyInInclVatCents", "moneyOutInclVatCents", "netVatPayableCents"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable POPIA compliance and transaction approval audit log entry.",
+      "type": "object",
+      "properties": {
+        "tenantId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actionType": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400
+        },
+        "immutableHash": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["tenantId", "actorUid", "actionType", "summary", "immutableHash", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/Tenant" },
+      "description": "Root tenant document storing SMME metadata, ownerUid, tier, and POPIA consent state."
+    },
+    "/tenants/{tenantId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "Tenant-isolated Money-In/Money-Out general ledger and HITL verification queue."
+    },
+    "/tenants/{tenantId}/ledger_totals/{periodId}": {
+      "schema": { "$ref": "#/entities/LedgerSummaryTotal" },
+      "description": "Server-only verified ledger totals and SARS VAT summary snapshots (client writes forbidden)."
+    },
+    "/tenants/{tenantId}/audit_logs/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable POPIA consent, HITL approval, and role/tier change audit log subcollection."
+    }
+  }
+}

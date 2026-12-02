@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "KasiBooks — SMME Financial Health & Bookkeeping PWA",
+  "short_name": "KasiBooks",
+  "description": "Institutional-grade, multilingual, voice- and camera-first bookkeeping and SARS/funding readiness PWA for South African SMMEs.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
